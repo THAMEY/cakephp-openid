@@ -1,6 +1,6 @@
 {
-    "name": "your-name-here/cakephp-openid",
-    "description": "Cakephp-openid plugin for CakePHP",
+    "name": "thamey/openid",
+    "description": "Thamey/Openid plugin for CakePHP",
     "type": "cakephp-plugin",
     "license": "MIT",
     "require": {
@@ -12,12 +12,12 @@
     },
     "autoload": {
         "psr-4": {
-            "Cakephp-openid\\": "src/"
+            "Thamey\\Openid\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Cakephp-openid\\Test\\": "tests/",
+            "Thamey\\Openid\\Test\\": "tests/",
             "Cake\\Test\\": "vendor/cakephp/cakephp/tests/"
         }
     }

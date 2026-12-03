@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Cakephp-openid;
+namespace Thamey\Openid;
 
 use Cake\Console\CommandCollection;
 use Cake\Core\BasePlugin;
@@ -11,9 +11,9 @@ use Cake\Http\MiddlewareQueue;
 use Cake\Routing\RouteBuilder;
 
 /**
- * Plugin for Cakephp-openid
+ * Plugin for Thamey\Openid
  */
-class Cakephp-openidPlugin extends BasePlugin
+class OpenidPlugin extends BasePlugin
 {
     /**
      * Load all the plugin configuration and bootstrap logic.
@@ -42,8 +42,8 @@ class Cakephp-openidPlugin extends BasePlugin
     {
         // remove this method hook if you don't need it
         $routes->plugin(
-            'Cakephp-openid',
-            ['path' => '/cakephp-openid'],
+            'Thamey/Openid',
+            ['path' => '/thamey/openid'],
             function (RouteBuilder $builder) {
                 // Add custom routes here
 

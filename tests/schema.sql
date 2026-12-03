@@ -1,1 +1,1 @@
--- Test database schema for Cakephp-openid
+-- Test database schema for Thamey/Openid

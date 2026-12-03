@@ -1,4 +1,4 @@
-# Cakephp-openid plugin for CakePHP
+# Thamey/Openid plugin for CakePHP
 
 ## Installation
 
@@ -7,5 +7,5 @@ You can install this plugin into your CakePHP application using [composer](https
 The recommended way to install composer packages is:
 
 ```
-composer require your-name-here/cakephp-openid
+composer require thamey/openid
 ```

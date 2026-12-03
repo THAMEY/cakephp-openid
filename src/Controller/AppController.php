@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Cakephp-openid\Controller;
+namespace Thamey\Openid\Controller;
 
 use App\Controller\AppController as BaseController;
 
