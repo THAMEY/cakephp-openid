@@ -1,0 +1,24 @@
+{
+    "name": "your-name-here/cakephp-openid",
+    "description": "Cakephp-openid plugin for CakePHP",
+    "type": "cakephp-plugin",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1",
+        "cakephp/cakephp": "5.4.*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Cakephp-openid\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Cakephp-openid\\Test\\": "tests/",
+            "Cake\\Test\\": "vendor/cakephp/cakephp/tests/"
+        }
+    }
+}
