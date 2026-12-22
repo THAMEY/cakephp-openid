@@ -1,0 +1,13 @@
+{
+    "name": "thamey/cakephp-openid",
+    "description": "OpenID Connect authenticator plugin for CakePHP 5 authentication framework",
+    "type": "cakephp-plugin",
+    "autoload": {
+        "psr-4": {
+            "Openid\\": "src/"
+        }
+    },
+    "require": {
+        "cakephp/cakephp": "^5.0"
+    }
+}
