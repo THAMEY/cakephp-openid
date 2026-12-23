@@ -82,6 +82,36 @@ $csrf->skipCheckCallback(
 With `cakephp/authorization`, its "authorization was checked" requirement must not apply to the plugin
 routes.
 
+### Starting the OIDC login
+
+The plugin never contacts the OP on its own: `OpenIdConnectAuthenticator` only reacts to the callback
+request. The flow is started by a plain `GET /openid/login`, so the app has two options:
+
+- Point `unauthenticatedRedirect` at `/openid/login` (as above). An unauthenticated request to a
+  protected page then redirects straight to the OP. The original URL is carried in the `redirect` query
+  parameter (`queryParam`), validated at `/openid/login` via the service's `getLoginRedirect()`, and the
+  user lands there after the login.
+- Keep your own form login page as `unauthenticatedRedirect` and link to the plugin endpoint from it,
+  optionally with a validated target:
+
+```php
+// On the form login page:
+echo $this->Html->link('Sign in with SSO', ['plugin' => 'Thamey/OpenId', 'controller' => 'OpenId', 'action' => 'login']);
+// With the originally requested page:
+echo $this->Html->link('Sign in with SSO', ['plugin' => 'Thamey/OpenId', 'controller' => 'OpenId', 'action' => 'login', '?' => ['redirect' => $this->request->getQuery('redirect')]]);
+```
+
+Either way, `/openid/login` and `/openid/callback` must be reachable without authentication (public
+pages), otherwise the redirect loops. A user who is already logged in and opens `/openid/login` is
+redirected to the target without contacting the OP.
+
+Everything after that is automatic: `/openid/login` stores `state`, `nonce` and the PKCE verifier in the
+session and redirects to the OP's authorization endpoint. When the OP redirects back to
+`/openid/callback`, `OpenIdConnectAuthenticator::authenticate()` (it only acts on that path) consumes the
+state, exchanges the code, validates the ID token, fetches UserInfo, identifies or provisions the local user
+and persists the identity. `OpenIdController::callback()` then redirects to the stored target. The
+developer does not write any code for the callback.
+
 ### Logout button
 
 Logout is a `POST`:
