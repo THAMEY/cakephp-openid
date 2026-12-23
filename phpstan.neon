@@ -1,0 +1,6 @@
+parameters:
+    level: 6
+    paths:
+        - src
+    # `exists()` can answer differently after a parallel insert
+    rememberPossiblyImpureFunctionValues: false

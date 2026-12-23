@@ -1,6 +1,6 @@
 # cakephp-openid: OpenID Connect authenticator plugin for CakePHP 5
 
-Status: draft 2 (2026-12-23). No implementation yet.
+Status: draft 2 (2026-12-23). Implemented; the manual test against Pocket ID (and its test app, D17) is open.
 
 ## 1. Summary
 

@@ -1,98 +1,46 @@
 <?php
 declare(strict_types=1);
 
-namespace OpenId;
+namespace Thamey\OpenId;
 
 use Cake\Console\CommandCollection;
 use Cake\Core\BasePlugin;
-use Cake\Core\ContainerInterface;
-use Cake\Core\PluginApplicationInterface;
-use Cake\Http\MiddlewareQueue;
 use Cake\Routing\RouteBuilder;
+use Thamey\OpenId\Command\PurgeRevocationsCommand;
 
 /**
- * Plugin for OpenId
+ * Plugin for OpenID Connect login.
  */
 class OpenIdPlugin extends BasePlugin
 {
-    /**
-     * Load all the plugin configuration and bootstrap logic.
-     *
-     * The host application is provided as an argument. This allows you to load
-     * additional plugin dependencies, or attach events.
-     *
-     * @param \Cake\Core\PluginApplicationInterface $app The host application
-     * @return void
-     */
-    public function bootstrap(PluginApplicationInterface $app): void
-    {
-        // remove this method hook if you don't need it
-    }
+    protected bool $middlewareEnabled = false;
+
+    protected bool $servicesEnabled = false;
 
     /**
-     * Add routes for the plugin.
-     *
-     * If your plugin has many routes and you would like to isolate them into a separate file,
-     * you can create `$plugin/config/routes.php` and delete this method.
-     *
-     * @param \Cake\Routing\RouteBuilder $routes The route builder to update.
+     * @param \Cake\Routing\RouteBuilder $routes Route builder.
      * @return void
      */
     public function routes(RouteBuilder $routes): void
     {
-        // remove this method hook if you don't need it
         $routes->plugin(
-            'OpenId',
-            ['path' => '/open-id'],
-            function (RouteBuilder $builder) {
-                // Add custom routes here
-
-                $builder->fallbacks();
-            }
+            'Thamey/OpenId',
+            ['path' => OpenIdConfig::routesPath()],
+            function (RouteBuilder $builder): void {
+                $builder->get('/login', ['controller' => 'OpenId', 'action' => 'login']);
+                $builder->get('/callback', ['controller' => 'OpenId', 'action' => 'callback']);
+                $builder->post('/logout', ['controller' => 'OpenId', 'action' => 'logout']);
+                $builder->post('/backchannel-logout', ['controller' => 'OpenId', 'action' => 'backchannelLogout']);
+            },
         );
-        parent::routes($routes);
     }
 
     /**
-     * Add middleware for the plugin.
-     *
-     * @param \Cake\Http\MiddlewareQueue $middlewareQueue The middleware queue to update.
-     * @return \Cake\Http\MiddlewareQueue
-     */
-    public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
-    {
-        // Add your middlewares here
-        // remove this method hook if you don't need it
-
-        return $middlewareQueue;
-    }
-
-    /**
-     * Add commands for the plugin.
-     *
-     * @param \Cake\Console\CommandCollection $commands The command collection to update.
+     * @param \Cake\Console\CommandCollection $commands Commands.
      * @return \Cake\Console\CommandCollection
      */
     public function console(CommandCollection $commands): CommandCollection
     {
-        // Add your commands here
-        // remove this method hook if you don't need it
-
-        $commands = parent::console($commands);
-
-        return $commands;
-    }
-
-    /**
-     * Register application container services.
-     *
-     * @param \Cake\Core\ContainerInterface $container The Container to update.
-     * @return void
-     * @link https://book.cakephp.org/5/en/development/dependency-injection.html#dependency-injection
-     */
-    public function services(ContainerInterface $container): void
-    {
-        // Add your services here
-        // remove this method hook if you don't need it
+        return $commands->add(PurgeRevocationsCommand::defaultName(), PurgeRevocationsCommand::class);
     }
 }
