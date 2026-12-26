@@ -7,6 +7,9 @@ use Cake\Cache\Cache;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Http\Client;
+use Cake\Http\Exception\MethodNotAllowedException;
+use Cake\Http\ServerRequest;
+use Cake\Routing\Router;
 use Thamey\OpenId\Test\FakeProvider;
 
 class SessionTest extends OpenIdTestCase
@@ -171,5 +174,25 @@ class SessionTest extends OpenIdTestCase
         $this->_session = [];
         $this->send('POST', '/openid/backchannel-logout', ['logout_token' => FakeProvider::logoutToken($claims)]);
         $this->_session = $session;
+    }
+
+    public function testLoginAndLogoutCanBeLinkedFromRequestsOfAnyMethod(): void
+    {
+        foreach (['GET' => 'logout', 'POST' => 'login'] as $method => $action) {
+            $this->send($method, $method === 'GET' ? '/openid/login' : '/openid/backchannel-logout');
+            Router::setRequest((new ServerRequest())->withEnv('REQUEST_METHOD', $method));
+
+            $this->assertSame(
+                '/openid/' . $action,
+                Router::url(['plugin' => 'Thamey/OpenId', 'controller' => 'OpenId', 'action' => $action]),
+            );
+        }
+    }
+
+    public function testLogoutRequiresPost(): void
+    {
+        $this->disableErrorHandlerMiddleware();
+        $this->expectException(MethodNotAllowedException::class);
+        $this->send('GET', '/openid/logout');
     }
 }

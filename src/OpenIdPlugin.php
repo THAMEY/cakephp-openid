@@ -27,9 +27,11 @@ class OpenIdPlugin extends BasePlugin
             'Thamey/OpenId',
             ['path' => OpenIdConfig::routesPath()],
             function (RouteBuilder $builder): void {
-                $builder->get('/login', ['controller' => 'OpenId', 'action' => 'login']);
+                // Not restricted by method: a restricted route cannot be linked from a request using another
+                // method, e.g. a logout button on a GET page. The actions check the method themselves.
+                $builder->connect('/login', ['controller' => 'OpenId', 'action' => 'login']);
                 $builder->get('/callback', ['controller' => 'OpenId', 'action' => 'callback']);
-                $builder->post('/logout', ['controller' => 'OpenId', 'action' => 'logout']);
+                $builder->connect('/logout', ['controller' => 'OpenId', 'action' => 'logout']);
                 $builder->post('/backchannel-logout', ['controller' => 'OpenId', 'action' => 'backchannelLogout']);
             },
         );

@@ -111,8 +111,14 @@ class OpenIdConnectIdentifier extends AbstractIdentifier
                 return $this->fail(LoginFailure::USER_INVALID);
             }
         } catch (PDOException $e) {
-            // The message may contain claim values, so only the SQL state is logged.
-            Log::error('OpenID: saving the user failed with SQLSTATE ' . $e->getCode());
+            // The message may contain claim values, so only the error codes are logged.
+            // CakePHP's `QueryException` has no code itself, the driver's exception is the previous one.
+            $cause = $e->getPrevious() instanceof PDOException ? $e->getPrevious() : $e;
+            Log::error(sprintf(
+                'OpenID: saving the user failed with SQLSTATE %s, driver code %s',
+                $cause->getCode(),
+                $cause->errorInfo[1] ?? 'unknown',
+            ));
 
             return $this->fail(LoginFailure::USER_INVALID);
         }
