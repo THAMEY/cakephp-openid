@@ -11,6 +11,7 @@ use Cake\Log\Log;
 use RuntimeException;
 use Thamey\OpenId\Authenticator\OpenIdConnectAuthenticator;
 use Thamey\OpenId\LoginFailure;
+use Thamey\OpenId\Middleware\OpenIdMonitorMiddleware;
 use Thamey\OpenId\Oidc\AuthorizationRequest;
 use Thamey\OpenId\Oidc\OidcException;
 use Thamey\OpenId\OpenIdConfig;
@@ -31,17 +32,18 @@ class OpenIdController extends Controller
     {
         $this->request->allowMethod('get');
         $service = $this->service();
-        $target = $service->getLoginRedirect($this->request) ?? OpenIdConfig::get('loginRedirect');
+        $config = $this->config($service);
+        $target = $service->getLoginRedirect($this->request) ?? $config->get('loginRedirect');
         if ($this->request->getAttribute($service->getIdentityAttribute()) !== null) {
             return $this->redirect($target);
         }
 
-        $provider = OpenIdConfig::provider();
+        $provider = $config->provider();
         try {
             $authorization = new AuthorizationRequest(
-                OpenIdConfig::metadata()->endpoint('authorization_endpoint'),
+                $config->metadata()->endpoint('authorization_endpoint'),
                 (string)$provider['clientId'],
-                OpenIdConfig::redirectUri(),
+                $config->redirectUri(),
                 (array)$provider['scopes'],
             );
         } catch (OidcException $e) {
@@ -52,7 +54,7 @@ class OpenIdController extends Controller
             'nonce' => $authorization->nonce,
             'verifier' => $authorization->verifier,
             'target' => $target,
-        ], (int)OpenIdConfig::get('stateTtl'));
+        ], (int)$config->get('stateTtl'));
 
         return $this->redirect($authorization->url);
     }
@@ -66,20 +68,21 @@ class OpenIdController extends Controller
     {
         $this->request->allowMethod('get');
         $service = $this->service();
+        $authenticator = $this->connectAuthenticator($service);
 
         if ($this->request->getAttribute($service->getIdentityAttribute()) !== null) {
             $provider = $service->getAuthenticationProvider();
             if ($provider instanceof OpenIdConnectAuthenticator) {
                 LoginFailure::clear($this->request);
 
-                return $this->redirect($provider->getTarget() ?? OpenIdConfig::get('loginRedirect'));
+                return $this->redirect($provider->getTarget() ?? $this->config($service)->get('loginRedirect'));
             }
             (new StateStore($this->request->getSession()))->consume($this->request->getQuery('state'));
 
             return $this->loginFailed(LoginFailure::ALREADY_AUTHENTICATED, 'A user is already logged in.');
         }
 
-        $result = $this->connectAuthenticator($service)->getLastResult();
+        $result = $authenticator->getLastResult();
 
         return $this->loginFailed(
             $result?->getStatus() ?? LoginFailure::STATE_INVALID,
@@ -95,9 +98,11 @@ class OpenIdController extends Controller
     public function logout(): ?Response
     {
         $this->request->allowMethod('post');
+        $service = $this->service();
+        $config = $this->config($service);
         $data = $this->request->getSession()->read(SessionData::KEY);
 
-        $result = $this->service()->clearIdentity($this->request, $this->response);
+        $result = $service->clearIdentity($this->request, $this->response);
         /** @var \Cake\Http\ServerRequest $request */
         $request = $result['request'];
         /** @var \Cake\Http\Response $response */
@@ -105,10 +110,10 @@ class OpenIdController extends Controller
         $this->setRequest($request);
         $this->setResponse($response);
 
-        $target = OpenIdConfig::get('logoutRedirect');
-        if (!empty($data['id_token']) && OpenIdConfig::get('rpLogout')) {
+        $target = $config->get('logoutRedirect');
+        if (!empty($data['id_token']) && $config->get('rpLogout')) {
             try {
-                $endpoint = OpenIdConfig::metadata()->optionalEndpoint('end_session_endpoint');
+                $endpoint = $config->metadata()->optionalEndpoint('end_session_endpoint');
             } catch (OidcException $e) {
                 Log::warning('OpenID: logout at the provider skipped. ' . $e->getMessage());
                 $endpoint = null;
@@ -131,7 +136,10 @@ class OpenIdController extends Controller
      */
     public function backchannelLogout(): Response
     {
-        if (!OpenIdConfig::get('backchannelLogout')) {
+        $config = $this->config($this->service());
+        // Without the monitor revocations would have no effect.
+        $maxSessionAge = $this->request->getAttribute(OpenIdMonitorMiddleware::ATTRIBUTE);
+        if ($maxSessionAge === null) {
             return $this->response->withStatus(404);
         }
         $this->request->allowMethod('post');
@@ -144,14 +152,14 @@ class OpenIdController extends Controller
             if (!is_string($token) || $token === '') {
                 throw new OidcException(LoginFailure::TOKEN_INVALID, 'No logout token.');
             }
-            $metadata = OpenIdConfig::metadata();
-            $claims = OpenIdConfig::tokenValidator($metadata)->validateLogoutToken($token);
+            $metadata = $config->metadata();
+            $claims = $config->tokenValidator($metadata)->validateLogoutToken($token);
             $stored = $revocations->revoke(
                 $metadata->issuer,
                 $claims['sub'],
                 $claims['sid'],
                 $claims['jti'],
-                (int)OpenIdConfig::get('maxSessionAge') + (int)OpenIdConfig::get('leeway'),
+                (int)$maxSessionAge + (int)$config->get('leeway'),
             );
             if (!$stored) {
                 throw new OidcException(LoginFailure::TOKEN_INVALID, 'Logout token was used before.');
@@ -180,7 +188,7 @@ class OpenIdController extends Controller
         Log::warning(sprintf('OpenID: login failed with `%s`. %s', $code, $message));
         LoginFailure::record($this->request, $code);
 
-        return $this->redirect(OpenIdConfig::get('failureRedirect'));
+        return $this->redirect($this->config($this->service())->get('failureRedirect'));
     }
 
     /**
@@ -194,6 +202,15 @@ class OpenIdController extends Controller
         }
 
         return $service;
+    }
+
+    /**
+     * @param \Authentication\AuthenticationServiceInterface $service Service.
+     * @return \Thamey\OpenId\OpenIdConfig The configuration held by the authenticator.
+     */
+    private function config(AuthenticationServiceInterface $service): OpenIdConfig
+    {
+        return $this->connectAuthenticator($service)->getOpenIdConfig();
     }
 
     /**

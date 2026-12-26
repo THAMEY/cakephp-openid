@@ -12,7 +12,7 @@ class AddOpenidColumnsToUsers extends BaseMigration
      */
     public function change(): void
     {
-        $users = OpenIdConfig::users();
+        $users = (new OpenIdConfig())->users();
         $table = TableRegistry::getTableLocator()->get($users['model'])->getTable();
         $options = ['limit' => 255, 'null' => true, 'default' => null];
 

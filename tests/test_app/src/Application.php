@@ -7,12 +7,14 @@ use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
 use Authentication\AuthenticationServiceProviderInterface;
 use Authentication\Middleware\AuthenticationMiddleware;
+use Cake\Core\Configure;
 use Cake\Http\BaseApplication;
 use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\Routing\Middleware\RoutingMiddleware;
 use Psr\Http\Message\ServerRequestInterface;
+use Thamey\OpenId\Middleware\OpenIdMonitorMiddleware;
 
 class Application extends BaseApplication implements AuthenticationServiceProviderInterface
 {
@@ -29,11 +31,18 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
                 && $request->getParam('action') === 'backchannelLogout',
         );
 
-        return $middlewareQueue
+        $middlewareQueue
             ->add(new RoutingMiddleware($this))
             ->add(new BodyParserMiddleware())
-            ->add($csrf)
-            ->add(new AuthenticationMiddleware($this));
+            ->add($csrf);
+        if (Configure::read('TestApp.monitor', true)) {
+            $middlewareQueue->add(new OpenIdMonitorMiddleware(
+                $this,
+                (array)Configure::read('TestApp.monitorOptions'),
+            ));
+        }
+
+        return $middlewareQueue->add(new AuthenticationMiddleware($this));
     }
 
     public function getAuthenticationService(ServerRequestInterface $request): AuthenticationServiceInterface
@@ -42,8 +51,8 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             'unauthenticatedRedirect' => '/openid/login',
             'queryParam' => 'redirect',
         ]);
-        $service->loadAuthenticator('Thamey/OpenId.OpenIdSession');
-        $service->loadAuthenticator('Thamey/OpenId.OpenIdConnect');
+        $service->loadAuthenticator(Configure::read('TestApp.sessionAuthenticator', 'Authentication.Session'));
+        $service->loadAuthenticator('Thamey/OpenId.OpenIdConnect', (array)Configure::read('TestApp.parameters'));
 
         return $service;
     }

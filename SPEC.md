@@ -1,8 +1,7 @@
 # cakephp-openid: OpenID Connect authenticator plugin for CakePHP 5
 
-Status: draft 4 (2026-12-26). Draft 2 is implemented; the session monitor rework (D25 to D28) and the
-authenticator parameters (D24, D29 to D31) are not (section 10). The manual test against Pocket ID (and its
-test app, D17) is open.
+Status: draft 4 (2026-12-26), implemented. The manual test against Pocket ID (and its test app, D17) is
+open.
 
 ## 1. Summary
 
@@ -39,7 +38,7 @@ array and authenticator parameters. The reference OP is Pocket ID 3 at `https://
 | D22 | Login failures | Reported as a code through a PHP method; the plugin renders no UI |
 | D23 | Purging revocations | Console command and during back-channel requests |
 | D24 | Configuration sources | `Configure` and authenticator parameters; parameters win (section 8) |
-| D25 | Session checks | Optional middleware `OpenIdSessionMonitorMiddleware`; works with any session authenticator. Replaces `OpenIdSessionAuthenticator` |
+| D25 | Session checks | Optional middleware `OpenIdMonitorMiddleware`; works with any session authenticator. Replaces `OpenIdSessionAuthenticator` |
 | D26 | OpenID session data | Written, restored and removed by `OpenIdConnectAuthenticator`; the monitor only reads it and removes it on a failed check |
 | D27 | Failed session check | Only identity, impersonation and OpenID data are removed and the session ID is renewed; other session data is kept. The key names come from the authentication service |
 | D28 | Activation of the checks | Back-channel logout and maximum age are active exactly when the monitor runs; there is no `backchannelLogout` setting |
@@ -76,7 +75,7 @@ Pocket ID discovery, checked on 2026-12-22:
 | `OpenIdPlugin` | Routes, console command |
 | `OpenIdConfig` | Merges defaults, `Configure` and parameters (section 8) |
 | `Authenticator\OpenIdConnectAuthenticator` | Validates the response on the callback path, gets claims, calls the identifier; maintains the OpenID session data |
-| `Middleware\OpenIdSessionMonitorMiddleware` | Optional; ends revoked or too old OpenID sessions and enables the back-channel route |
+| `Middleware\OpenIdMonitorMiddleware` | Optional; ends revoked or too old OpenID sessions and enables the back-channel route |
 | `Identifier\OpenIdConnectIdentifier` | Finds, links, creates and updates the local user |
 | `Controller\OpenIdController` | `login`, `callback`, `logout`, `backchannelLogout` |
 | `Oidc\ProviderMetadata` | Discovery and JWKS, cached; reloads JWKS on unknown `kid` (rate limited) |
@@ -91,7 +90,7 @@ The `Oidc\` classes do not depend on controllers or the ORM, so they can be test
 
 ```mermaid
 flowchart LR
-    B[Browser] --> G["OpenIdSessionMonitor middleware (optional)"]
+    B[Browser] --> G["OpenIdMonitor middleware (optional)"]
     G --> M[AuthenticationMiddleware]
     M --> S["Session authenticator (stock)"]
     M --> A[OpenIdConnect authenticator]
@@ -230,7 +229,7 @@ authenticator.
   every authenticated request, and during impersonation it receives the impersonated user.
 - Sessions from other login methods have no OpenID data and are not affected.
 
-#### Checks (`OpenIdSessionMonitorMiddleware`)
+#### Checks (`OpenIdMonitorMiddleware`)
 
 The app adds the monitor to the middleware queue, directly before `AuthenticationMiddleware`, and passes it
 the same service provider (or service). On every request it:
@@ -438,7 +437,7 @@ Optional, in `middleware()`, for back-channel logout and session expiry:
 ```php
 $middlewareQueue
     // ... routing, body parser, CSRF protection
-    ->add(new OpenIdSessionMonitorMiddleware($this)) // optional override: ['maxSessionAge' => 3600]
+    ->add(new OpenIdMonitorMiddleware($this)) // optional override: ['maxSessionAge' => 3600]
     ->add(new AuthenticationMiddleware($this));
 ```
 
@@ -466,13 +465,13 @@ but it must precede every session authenticator, present and future.
 
 ## 10. Roadmap
 
-Draft 2 (skeleton, protocol core, login, provisioning, logout, back-channel) is implemented. Rework for
-drafts 3 and 4; steps 1 to 5 belong to one release, because the plugin has no working checks in between:
+Draft 2 (skeleton, protocol core, login, provisioning, logout, back-channel) and the rework for drafts 3
+and 4 are implemented. The rework steps were:
 
 1. **Configuration:** `OpenIdConfig` merges defaults, `Configure` and parameters; the authenticator holds
    the result and rejects the parameters listed in section 8; controller and identifier use it.
 2. **Session data:** `OpenIdConnectAuthenticator` implements `PersistenceInterface` (6.4).
-3. **Monitor:** add `OpenIdSessionMonitorMiddleware` with its `maxSessionAge` option (D27, D30); delete
+3. **Monitor:** add `OpenIdMonitorMiddleware` with its `maxSessionAge` option (D27, D30); delete
    `OpenIdSessionAuthenticator`.
 4. **Back-channel:** the controller requires the monitored request instead of `backchannelLogout`; remove
    the setting from `OpenIdConfig`.

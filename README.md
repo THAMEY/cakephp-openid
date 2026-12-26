@@ -22,7 +22,7 @@ The package is not published on Packagist; add it as a path (or VCS) repository 
 composer config repositories.cakephp-openid path ../cakephp-openid
 composer require thamey/cakephp-openid:@dev
 bin/cake plugin load Thamey/OpenId
-bin/cake migrations migrate -p Thamey/OpenId                            # openid_revocations
+bin/cake migrations migrate -p Thamey/OpenId                            # openid_revocations, for the monitor
 bin/cake migrations migrate -p Thamey/OpenId --source UsersMigrations   # users columns (optional)
 ```
 
@@ -50,6 +50,19 @@ file loaded into `Configure`, and keep the secret in the environment.
 ],
 ```
 
+Settings can also be given as authenticator parameters, with the same structure without the `OpenId` key.
+Parameters win over `Configure`; lists and `claimsMap` are replaced as a whole.
+
+```php
+$service->loadAuthenticator('Thamey/OpenId.OpenIdConnect', [
+    'users' => ['finder' => 'active', 'linkByEmail' => true],
+    'loginRedirect' => '/dashboard',
+]);
+```
+
+`providers.*.clientId`, `providers.*.clientSecret`, `maxSessionAge` and `routes.path` are rejected as
+parameters with an `InvalidArgumentException`.
+
 ## 4. Application
 
 ```php
@@ -59,8 +72,8 @@ public function getAuthenticationService(ServerRequestInterface $request): Authe
         'unauthenticatedRedirect' => '/openid/login',
         'queryParam' => 'redirect',
     ]);
-    // Replaces Authentication.Session. Never load both, the revocation and age checks would be bypassed.
-    $service->loadAuthenticator('Thamey/OpenId.OpenIdSession');
+    // The session authenticator must come first. Authentication.PrimaryKeySession works too.
+    $service->loadAuthenticator('Authentication.Session');
     $service->loadAuthenticator('Thamey/OpenId.OpenIdConnect');
     // Form login can follow here.
 
@@ -78,6 +91,24 @@ $csrf->skipCheckCallback(
         && $request->getParam('action') === 'backchannelLogout',
 );
 ```
+
+### Session monitor (optional)
+
+Back-channel logout and the maximum session age (`maxSessionAge`, 8 hours) work only with the monitor, added
+to the application-wide queue directly before `AuthenticationMiddleware`:
+
+```php
+use Thamey\OpenId\Middleware\OpenIdMonitorMiddleware;
+
+$middlewareQueue
+    // ... routing, body parser, CSRF protection
+    ->add(new OpenIdMonitorMiddleware($this)) // optional: ['maxSessionAge' => 3600]
+    ->add(new AuthenticationMiddleware($this));
+```
+
+Without it, login and logout work, but the OP cannot end sessions and the back-channel route answers 404.
+A failed check removes only the login data (identity, impersonation, OpenID data); other session data is kept.
+Change the logged-in user only through `setIdentity()`, `clearIdentity()` or `logout()`.
 
 With `cakephp/authorization`, its "authorization was checked" requirement must not apply to the plugin
 routes.
@@ -155,7 +186,7 @@ EventManager::instance()->on('OpenId.beforeSave', function (EventInterface $even
 
 ## Maintenance
 
-Expired revocations are removed during back-channel requests. For cron:
+With the session monitor, expired revocations are removed during back-channel requests. For cron:
 
 ```bash
 bin/cake openid purge_revocations

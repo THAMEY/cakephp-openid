@@ -27,10 +27,23 @@ class OpenIdConnectIdentifier extends AbstractIdentifier
 
     public const EVENT_BEFORE_SAVE = 'OpenId.beforeSave';
 
+    private ?OpenIdConfig $openIdConfig = null;
+
     /**
      * @var array<string, mixed>
      */
     private array $users = [];
+
+    /**
+     * Set by the authenticator. Without it only `Configure` applies.
+     *
+     * @param \Thamey\OpenId\OpenIdConfig $config Effective configuration.
+     * @return void
+     */
+    public function setOpenIdConfig(OpenIdConfig $config): void
+    {
+        $this->openIdConfig = $config;
+    }
 
     /**
      * @param array<mixed> $credentials `['claims' => [...]]` with at least `iss` and `sub`.
@@ -43,7 +56,8 @@ class OpenIdConnectIdentifier extends AbstractIdentifier
         if (!is_array($claims) || empty($claims['iss']) || empty($claims['sub'])) {
             return $this->fail(LoginFailure::IDENTITY_NOT_FOUND);
         }
-        $this->users = OpenIdConfig::users();
+        $this->openIdConfig ??= new OpenIdConfig();
+        $this->users = $this->openIdConfig->users();
         $table = $this->fetchTable($this->users['model']);
 
         $user = $this->findBySubject($table, (string)$claims['iss'], (string)$claims['sub']);
@@ -86,7 +100,7 @@ class OpenIdConnectIdentifier extends AbstractIdentifier
     private function finish(Table $table, EntityInterface $user, array $claims): ?EntityInterface
     {
         if ($this->users['userMapper'] !== null) {
-            $user = ($this->users['userMapper'])($user, $claims, OpenIdConfig::provider());
+            $user = ($this->users['userMapper'])($user, $claims, $this->openIdConfig->provider());
             if (!$user instanceof EntityInterface) {
                 return $this->fail(LoginFailure::REJECTED_BY_APP);
             }

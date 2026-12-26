@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Thamey\OpenId\Test\TestCase\Integration;
 
 use Cake\Chronos\Chronos;
+use Cake\Core\Configure;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventManager;
 use Cake\Http\Client;
@@ -21,6 +22,7 @@ abstract class OpenIdTestCase extends TestCase
         parent::setUp();
         Chronos::setTestNow();
         Chronos::setTestNow(Chronos::now());
+        Configure::delete('TestApp');
         FakeProvider::configure();
         FakeProvider::mockMetadata();
         $this->configApplication(Application::class, [dirname(__DIR__, 2) . '/test_app/config']);

@@ -6,10 +6,13 @@ namespace Thamey\OpenId\Test\TestCase\Integration;
 use Cake\Cache\Cache;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
+use Cake\Event\EventInterface;
+use Cake\Event\EventManager;
 use Cake\Http\Client;
 use Cake\Http\Exception\MethodNotAllowedException;
 use Cake\Http\ServerRequest;
 use Cake\Routing\Router;
+use RuntimeException;
 use Thamey\OpenId\Test\FakeProvider;
 
 class SessionTest extends OpenIdTestCase
@@ -54,12 +57,92 @@ class SessionTest extends OpenIdTestCase
         $this->assertLoggedIn();
     }
 
-    public function testDataWithoutIdentityIsRemoved(): void
+    public function testIncompleteDataEndsTheLogin(): void
     {
-        $this->_session = ['OpenId' => ['session' => ['sub' => 'x']]];
-        $this->send('GET', '/');
+        $this->login();
+        unset($this->_session['OpenId']['session']['login_time']);
 
+        $this->assertLoggedIn(false);
+        $this->assertArrayNotHasKey('Auth', $this->_session);
         $this->assertArrayNotHasKey('session', $this->_session['OpenId']);
+    }
+
+    public function testFailedCheckKeepsOtherSessionData(): void
+    {
+        $this->login();
+        $this->_session['language'] = 'de';
+        $this->backchannel();
+
+        $this->assertLoggedIn(false);
+        $this->assertSame('de', $this->_session['language']);
+    }
+
+    public function testMonitorMaxSessionAgeAppliesToChecksAndRevocations(): void
+    {
+        Configure::write('TestApp.monitorOptions', ['maxSessionAge' => 3600]);
+        $this->login();
+        $this->backchannel(['sub' => 'bob', 'sid' => 'other']);
+        $revocation = $this->getTableLocator()->get('Thamey/OpenId.Revocations')->find()->firstOrFail();
+        $this->assertSame(3660, $revocation->expires_at->getTimestamp() - $revocation->revoked_at->getTimestamp());
+
+        Chronos::setTestNow(Chronos::now()->addSeconds(3599));
+        $this->assertLoggedIn();
+        Chronos::setTestNow(Chronos::now()->addSeconds(1));
+        $this->assertLoggedIn(false);
+    }
+
+    public function testWithoutMonitorNothingExpiresAndBackchannelIsMissing(): void
+    {
+        Configure::write('TestApp.monitor', false);
+        $this->login();
+        Chronos::setTestNow(Chronos::now()->addDays(2));
+        $this->backchannel();
+        $this->assertResponseCode(404);
+        $this->assertLoggedIn();
+
+        $this->send('POST', '/openid/logout');
+        $this->assertStringStartsWith(FakeProvider::ISSUER . '/logout?', $this->_response->getHeaderLine('Location'));
+        $this->assertArrayNotHasKey('session', $this->_session['OpenId']);
+        $this->assertLoggedIn(false);
+    }
+
+    public function testPrimaryKeySession(): void
+    {
+        Configure::write('TestApp.sessionAuthenticator', 'Authentication.PrimaryKeySession');
+        $this->login();
+        $id = $this->_session['Auth'];
+        $this->assertIsInt($id);
+        $data = $this->_session['OpenId']['session'];
+
+        $this->send('GET', '/switch/' . $id);
+        $this->assertSame($data, $this->_session['OpenId']['session']);
+        $this->assertLoggedIn();
+
+        $this->backchannel();
+        $this->assertLoggedIn(false);
+        $this->assertArrayNotHasKey('Auth', $this->_session);
+    }
+
+    public function testInterruptedCallbackLeavesNoData(): void
+    {
+        EventManager::instance()->on('Controller.initialize', function (EventInterface $event): void {
+            if ($event->getSubject()->getRequest()->getParam('action') === 'callback') {
+                throw new RuntimeException('interrupted');
+            }
+        });
+        $state = $this->startLogin();
+        $this->disableErrorHandlerMiddleware();
+        try {
+            $this->providerCallback($state);
+            $this->fail('The callback was not interrupted.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('interrupted', $e->getMessage());
+        } finally {
+            EventManager::instance()->off('Controller.initialize');
+        }
+
+        $this->assertArrayNotHasKey('session', $_SESSION['OpenId']);
+        $this->assertArrayNotHasKey('Auth', $_SESSION);
     }
 
     public function testSetIdentityKeepsDataForSameUserOnly(): void
@@ -113,14 +196,6 @@ class SessionTest extends OpenIdTestCase
         $this->assertResponseCode(200);
         $revocations = $this->getTableLocator()->get('Thamey/OpenId.Revocations');
         $this->assertSame(['new'], $revocations->find()->all()->extract('jti')->toList());
-    }
-
-    public function testBackchannelDisabled(): void
-    {
-        $this->login();
-        Configure::write('OpenId.backchannelLogout', false);
-        $this->backchannel();
-        $this->assertResponseCode(404);
     }
 
     public function testRpInitiatedLogout(): void

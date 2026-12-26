@@ -104,7 +104,7 @@ class TokenValidatorTest extends TestCase
             Client::clearMockResponses();
             FakeProvider::mockMetadata($document);
             try {
-                OpenIdConfig::metadata()->endpoint('token_endpoint');
+                (new OpenIdConfig())->metadata()->endpoint('token_endpoint');
                 $this->fail();
             } catch (OidcException $e) {
                 $this->assertSame('provider_unavailable', $e->failureCode);
@@ -113,7 +113,7 @@ class TokenValidatorTest extends TestCase
         Client::clearMockResponses();
         FakeProvider::mockMetadata();
 
-        $this->assertSame('https://op.test/token', OpenIdConfig::metadata()->endpoint('token_endpoint'));
+        $this->assertSame('https://op.test/token', (new OpenIdConfig())->metadata()->endpoint('token_endpoint'));
         Cache::clear('default');
     }
 
@@ -138,7 +138,7 @@ class TokenValidatorTest extends TestCase
     public function testInvalidLogoutToken(array $claims): void
     {
         $this->expectException(OidcException::class);
-        OpenIdConfig::tokenValidator(OpenIdConfig::metadata())
+        (new OpenIdConfig())->tokenValidator((new OpenIdConfig())->metadata())
             ->validateLogoutToken(FakeProvider::logoutToken($claims));
     }
 
@@ -147,7 +147,7 @@ class TokenValidatorTest extends TestCase
      */
     private function validate(string $token): array
     {
-        return OpenIdConfig::tokenValidator(OpenIdConfig::metadata())->validateIdToken($token, 'n');
+        return (new OpenIdConfig())->tokenValidator((new OpenIdConfig())->metadata())->validateIdToken($token, 'n');
     }
 
     private function assertRejected(string $token): void
