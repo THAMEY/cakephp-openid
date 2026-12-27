@@ -8,13 +8,12 @@ open.
 A plugin for [`cakephp/authentication`](https://book.cakephp.org/authentication/4/) 4.x that logs users
 in at an external OpenID Provider (OP). It acts only as a client (Relying Party) and provides no OpenID
 service. It uses the authorization code flow with PKCE and is configured through a CakePHP configuration
-array and authenticator parameters. The reference OP is Pocket ID 3 at `https://id.thamey.de`.
+array and authenticator parameters. The reference OP is Pocket ID 3 at `https://id.example.com`.
 
 ## 2. Decisions
 
 | # | Topic | Decision |
 |---|-------|----------|
-| D1 | Earlier implementation (`../OpenID`) | Ignored, designed from scratch |
 | D2 | Namespace | `Thamey\OpenId`, plugin name `Thamey/OpenId`, package `thamey/cakephp-openid` |
 | D3 | Protocol | Own flow logic, `firebase/php-jwt` ^7 and the CakePHP HTTP client |
 | D4 | User lookup | Issuer and subject columns on the app's users table |
@@ -62,7 +61,7 @@ array and authenticator parameters. The reference OP is Pocket ID 3 at `https://
 
 Pocket ID discovery, checked on 2026-12-22:
 
-- Issuer `https://id.thamey.de`, response type `code`, PKCE `S256`.
+- Issuer `https://id.example.com`, response type `code`, PKCE `S256`.
 - Client authentication `client_secret_basic`, `client_secret_post`, `none`.
 - ID tokens can be signed with RS256, PS256, ES256, ES384, ML-DSA. The plugin allows `RS256` by default.
 - Scopes `openid profile email groups`.
@@ -347,7 +346,7 @@ return [
     'OpenId' => [
         'providers' => [
             'default' => [
-                'issuer' => 'https://id.thamey.de',
+                'issuer' => 'https://id.example.com',
                 'clientId' => env('OPENID_CLIENT_ID'),
                 'clientSecret' => env('OPENID_CLIENT_SECRET'),
                 'clientAuthMethod' => 'client_secret_basic',
@@ -477,8 +476,8 @@ and 4 are implemented. The rework steps were:
    the setting from `OpenIdConfig`.
 5. **Tests:** add the monitor to the test app; move the session cases from `SessionTest` and add those below.
 6. **Docs:** README sections 2 (migration), 3 and 4 (configuration and wiring).
-7. **OpenCoins:** in `Application`, load `Authentication.Session`, then `Thamey/OpenId.OpenIdConnect` and
-   Form; add the monitor before `AuthenticationMiddleware`. Update OpenCoins SPEC section 12.
+7. **Test app:** in `Application`, load `Authentication.Session`, then `Thamey/OpenId.OpenIdConnect` and
+   Form; add the monitor before `AuthenticationMiddleware`. Update the test app's SPEC section 12.
 
 Automated tests cover at least:
 
@@ -507,10 +506,3 @@ Providing an OP, refresh tokens and API access, several providers per user, impl
 `form_post`, PAR, device flow, ML-DSA and encrypted ID tokens, bearer token authentication for APIs,
 front-channel logout, `at_hash` validation (optional in the code flow), selecting between several providers,
 `state` on RP-initiated logout.
-
-## 12. Open items
-
-- [ ] Client ID and secret for the test (via environment, never committed).
-- [ ] Back-channel logout cannot be tested end to end on `localhost`. It needs a URL reachable from
-  `id.thamey.de` (deployment or tunnel); until then only automated tests cover it.
-- [ ] Verify against Pocket ID: `sid` in ID and logout tokens, claims in the ID token.
